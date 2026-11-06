@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Lock, Play } from "lucide-react";
+import { CheckCircle2, ChevronRight, Lock, Play } from "lucide-react";
+import { useMemo } from "react";
 import { AccessBadge } from "@/components/AccessBadge";
 import { Button, Card } from "@/components/ui";
 import { Cover } from "@/components/cards";
@@ -14,6 +15,7 @@ import {
 import { useAuthStore } from "@/stores/auth-store";
 import { thumbOf, titleOf } from "@/lib/utils";
 import { MEMBERSHIP_ENABLED } from "@/lib/config";
+import { useCompletedWorkoutDayIds } from "@/lib/workout-progress";
 import type { Program } from "@/lib/types";
 
 export default function ProgramDetailClient({
@@ -28,6 +30,15 @@ export default function ProgramDetailClient({
   const { user } = useAuthStore();
   const { activeSubscription } = useActiveSubscription();
   const start = useStartProgram();
+  const dayIds = useMemo(
+    () => program?.days?.map((day) => day.id) ?? [],
+    [program?.days],
+  );
+  const completedDayIds = useCompletedWorkoutDayIds(
+    user?.id ?? null,
+    program?.id ?? null,
+    dayIds,
+  );
 
   if (isLoading || !program) {
     return (
@@ -126,20 +137,35 @@ export default function ProgramDetailClient({
         {(program.days ?? []).map((day, index) => {
           const dayNo = day.day_number ?? index + 1;
           const count = day.exercises_count ?? day.exercises?.length ?? 0;
+          const completed = completedDayIds.has(day.id);
           return (
-            <Card key={day.id} className="flex items-center gap-4">
+            <Card
+              key={day.id}
+              className={`flex items-center gap-4 ${completed ? "border-brand-400/50 bg-brand-400/5" : ""}`}
+            >
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold ${
-                  day.is_rest_day
+                  completed
+                    ? "bg-brand-400 text-zinc-950"
+                    : day.is_rest_day
                     ? "bg-sky-400/15 text-sky-300"
                     : "bg-brand-400/15 text-brand-300"
                 }`}
               >
-                {String(dayNo).padStart(2, "0")}
+                {completed ? (
+                  <CheckCircle2 className="h-5 w-5" />
+                ) : (
+                  String(dayNo).padStart(2, "0")
+                )}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-bold text-white">
+                <p className="flex items-center gap-2 truncate font-bold text-white">
                   {day.title || `Day ${dayNo}`}
+                  {completed && (
+                    <span className="shrink-0 rounded-full bg-brand-400/15 px-2 py-0.5 text-[10px] font-bold text-brand-300">
+                      Completed
+                    </span>
+                  )}
                 </p>
                 <p className="truncate text-xs text-zinc-500">
                   {day.is_rest_day

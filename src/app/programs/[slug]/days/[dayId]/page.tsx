@@ -21,6 +21,10 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button, Card } from "@/components/ui";
 import { api } from "@/lib/api";
 import {
+  markWorkoutDayComplete,
+  useWorkoutDayCompletion,
+} from "@/lib/workout-progress";
+import {
   useCompleteDay,
   useMyPrograms,
   useProgram,
@@ -118,7 +122,9 @@ export default function ProgramDayPage() {
   const startProgram = useStartProgram();
 
   const [done, setDone] = useState<number[]>([]);
-  const [dayDone, setDayDone] = useState(false);
+  const [completedThisViewKey, setCompletedThisViewKey] = useState<
+    string | null
+  >(null);
   const [finishingWorkout, setFinishingWorkout] = useState(false);
   const [confirmStartOpen, setConfirmStartOpen] = useState(false);
   const [rest, setRest] = useState<{ seconds: number; next?: string } | null>(
@@ -136,11 +142,14 @@ export default function ProgramDayPage() {
   const dayTitle = detail?.title || meta?.title || `Day ${dayNumber}`;
   const exercises = detail?.exercises ?? [];
   const isRestDay = detail?.is_rest_day ?? meta?.is_rest_day ?? false;
-  const isEnrolled =
-    !!program &&
-    (myPrograms.data ?? []).some(
-      (userProgram) => userProgram.program?.id === program.id,
-    );
+  const completionKey = `${user?.id ?? ""}:${program?.id ?? ""}:${dayId}`;
+  const completedThisView = completedThisViewKey === completionKey;
+  const storedDayDone = useWorkoutDayCompletion(
+    user?.id ?? null,
+    program?.id ?? null,
+    Number(dayId),
+  );
+  const dayDone = completedThisView || storedDayDone;
 
   const playable = exercises.filter((it) => !it.is_locked && it.video_id);
   // Default to the first playable demo until the user picks another.
@@ -164,22 +173,44 @@ export default function ProgramDayPage() {
   };
 
   const toggle = async (item: DayExerciseItem, nextItem?: DayExerciseItem) => {
-    const next = done.includes(item.id)
-      ? done.filter((id) => id !== item.id)
-      : [...done, item.id];
-    setDone(next);
-    if (!next.includes(item.id) || !isEnrolled) return;
+    if (!program || record.isPending || startProgram.isPending) return;
+
+    const checking = !done.includes(item.id);
+    setDone((current) =>
+      checking
+        ? [...current, item.id]
+        : current.filter((id) => id !== item.id),
+    );
+    if (!checking) return;
+
     try {
+      let enrolled = (myPrograms.data ?? []).some(
+        (userProgram) => userProgram.program?.id === program.id,
+      );
+      if (!enrolled) {
+        const enrollmentQuery = await myPrograms.refetch();
+        if (enrollmentQuery.isError) {
+          throw new Error("Couldn’t check your program enrollment.");
+        }
+        enrolled = (enrollmentQuery.data ?? []).some(
+          (userProgram) => userProgram.program?.id === program.id,
+        );
+      }
+      if (!enrolled) await startProgram.mutateAsync(program.id);
+
       await record.mutateAsync({
-        programId: program?.id ?? 0,
+        programId: program.id,
         payload: {
           program_day_id: Number(dayId),
           program_day_exercise_id: item.id,
         },
       });
     } catch {
-      // offline-friendly: local state still updates
+      setDone((current) => current.filter((id) => id !== item.id));
+      toast.error("Couldn’t save your workout progress. Please try again.");
+      return;
     }
+
     // Roll into rest, then cue the next movement.
     // restKey remounts the timer so each set starts fresh.
     setRestKey((k) => k + 1);
@@ -213,7 +244,17 @@ export default function ProgramDayPage() {
         programId: program?.id ?? 0,
         program_day_id: Number(dayId),
       });
-      setDayDone(true);
+      if (user && program) {
+        try {
+          markWorkoutDayComplete(user.id, program.id, Number(dayId));
+        } catch {
+          toast.error(
+            "Workout completed, but its highlight couldn’t be saved on this device.",
+          );
+        }
+      }
+      setCompletedThisViewKey(completionKey);
+      setDone(exercises.map((item) => item.id));
     } catch {
       // Mutation errors are reported by the global toast handler.
     } finally {
@@ -231,8 +272,18 @@ export default function ProgramDayPage() {
         programId: program.id,
         program_day_id: Number(dayId),
       });
+      if (user) {
+        try {
+          markWorkoutDayComplete(user.id, program.id, Number(dayId));
+        } catch {
+          toast.error(
+            "Workout completed, but its highlight couldn’t be saved on this device.",
+          );
+        }
+      }
       setConfirmStartOpen(false);
-      setDayDone(true);
+      setCompletedThisViewKey(completionKey);
+      setDone(exercises.map((item) => item.id));
     } catch {
       // Mutation errors are reported by the global toast handler.
     } finally {
@@ -282,7 +333,8 @@ export default function ProgramDayPage() {
     exercises.length === 0
       ? 0
       : Math.round((done.length / exercises.length) * 100);
-  const finished = progress === 100 || dayDone;
+  const finished = dayDone;
+  const displayedProgress = finished ? 100 : progress;
 
   return (
     <>
@@ -379,14 +431,14 @@ export default function ProgramDayPage() {
         <div className="mt-6">
           <div className="mb-2 flex justify-between text-xs text-zinc-500">
             <span>
-              {done.length} of {exercises.length} done
+              {finished ? exercises.length : done.length} of {exercises.length} done
             </span>
-            <span>{progress}%</span>
+            <span>{displayedProgress}%</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
             <div
               className="h-full rounded-full bg-brand-300 transition-all"
-              style={{ width: `${progress}%` }}
+              style={{ width: `${displayedProgress}%` }}
             />
           </div>
         </div>
@@ -411,7 +463,7 @@ export default function ProgramDayPage() {
       {!isRestDay && (
         <ol className="mt-6 space-y-3">
           {exercises.map((item, i) => {
-            const checked = done.includes(item.id);
+            const checked = finished || done.includes(item.id);
             const ex = item.exercise;
             const isPlaying =
               !!item.video_id && activeVideoId === item.video_id;
@@ -476,6 +528,11 @@ export default function ProgramDayPage() {
                     <button
                       onClick={() =>
                         toggle(item, exercises[i + 1] ?? undefined)
+                      }
+                      disabled={
+                        finished ||
+                        record.isPending ||
+                        startProgram.isPending
                       }
                       className="shrink-0 cursor-pointer rounded-full p-1"
                       aria-label={checked ? "Mark not done" : "Mark done"}
