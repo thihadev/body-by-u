@@ -1,21 +1,32 @@
 "use client";
 
+import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  AlertCircle,
   ArrowLeft,
+  Clock,
   Dumbbell,
   Lock,
   Play,
+  VideoOff,
 } from "lucide-react";
+import ReactPlayer from "react-player";
 import { Card, LoadingState } from "@/components/ui";
 import { AccessBadge } from "@/components/AccessBadge";
-import { useExercise } from "@/hooks/use-api";
+import { useExercise, useVideoPlayback } from "@/hooks/use-api";
+import { api } from "@/lib/api";
+import { formatDuration, resolvePlaybackUrl } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth-store";
 
 export default function ExerciseDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
   const { data: exercise, isLoading, isError } = useExercise(slug);
+  const playback = useVideoPlayback(exercise?.id ?? null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   if (isLoading) {
     return <LoadingState label="Loading exercise…" className="py-32" />;
@@ -39,10 +50,34 @@ export default function ExerciseDetailPage() {
     );
   }
 
-  const isLocked = exercise.access_type === "premium";
+  const isLocked =
+    exercise.access_type === "premium" && !playback.data?.has_access;
   const muscleGroups = exercise.muscle_groups ?? (
     exercise.primary_muscle_group ? [exercise.primary_muscle_group] : []
   );
+
+  // Prefer signed/authorized playback_url when logged in; fall back to public
+  // video_url on free exercises (e.g. YouTube URLs or direct Bunny/Vimeo URLs).
+  const rawPlayerUrl = isLocked
+    ? null
+    : (resolvePlaybackUrl(playback.data ?? undefined) ??
+      resolvePlaybackUrl({
+        provider: exercise.video_provider,
+        provider_video_id: exercise.video_url,
+      }));
+
+  // Treat seeded placeholder IDs (e.g. "demo-push-up") as unavailable so we
+  // don't hit Bunny CDN with an invalid libraryId and get a 400 error.
+  const isPlaceholderVideo =
+    !!rawPlayerUrl &&
+    /iframe\.mediadelivery\.net\/embed\/demo-/i.test(rawPlayerUrl);
+
+  const playerUrl = isPlaceholderVideo ? null : rawPlayerUrl;
+  const videoError = !!playerUrl && failedUrl === playerUrl;
+  const isIframeEmbed =
+    !!playerUrl &&
+    /iframe\.mediadelivery\.net\/embed\//.test(playerUrl) &&
+    !playerUrl.endsWith(".m3u8");
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
@@ -54,39 +89,89 @@ export default function ExerciseDetailPage() {
         <ArrowLeft className="h-4 w-4" /> Exercise library
       </Link>
 
-      {/* Hero */}
-      <div className="mt-6 overflow-hidden rounded-2xl border border-white/10">
-        <div
-          className="relative flex aspect-video items-center justify-center"
-          style={{
-            background:
-              "radial-gradient(120% 120% at 80% 10%, rgba(110,178,204,0.22), transparent 60%), linear-gradient(135deg, #16213a 0%, #0a0f1e 70%)",
-          }}
-        >
-          {exercise.thumbnail_url || exercise.thumbnail ? (
-            <img
-              src={exercise.thumbnail_url ?? exercise.thumbnail}
-              alt={exercise.name}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          ) : (
-            <Dumbbell
-              className="h-20 w-20 text-white/8"
-              strokeWidth={1.2}
-            />
-          )}
-          {isLocked && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50">
-              <Lock className="h-10 w-10 text-zinc-300" />
-              <p className="text-sm font-semibold text-zinc-300">
-                Premium content — upgrade to unlock
-              </p>
-            </div>
-          )}
-          <div className="absolute top-4 left-4">
-            <AccessBadge accessType={exercise.access_type ?? "free"} />
+      {/* Hero / Video Player */}
+      <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-black">
+        {!isLocked && user && playback.isLoading && !playerUrl && !isPlaceholderVideo ? (
+          <div className="flex aspect-video items-center justify-center text-sm text-zinc-500">
+            Loading video…
           </div>
-        </div>
+        ) : playerUrl && !videoError ? (
+          <div className="aspect-video">
+            {isIframeEmbed ? (
+              <iframe
+                src={playerUrl}
+                title={exercise.name}
+                className="h-full w-full border-0"
+                allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                onError={() => setFailedUrl(playerUrl)}
+              />
+            ) : (
+              <ReactPlayer
+                key={playerUrl}
+                src={playerUrl}
+                controls
+                width="100%"
+                height="100%"
+                onStart={() => {
+                  if (user && exercise.id) {
+                    api.post(`/videos/${exercise.id}/view`).catch(() => {});
+                  }
+                }}
+                onError={() => setFailedUrl(playerUrl)}
+              />
+            )}
+          </div>
+        ) : (
+          <div
+            className="relative flex aspect-video items-center justify-center"
+            style={{
+              background:
+                "radial-gradient(120% 120% at 80% 10%, rgba(110,178,204,0.22), transparent 60%), linear-gradient(135deg, #16213a 0%, #0a0f1e 70%)",
+            }}
+          >
+            {exercise.thumbnail_url || exercise.thumbnail ? (
+              <img
+                src={exercise.thumbnail_url ?? exercise.thumbnail}
+                alt={exercise.name}
+                className="absolute inset-0 h-full w-full object-cover opacity-40"
+              />
+            ) : null}
+            {isLocked ? (
+              <div className="relative z-10 flex flex-col items-center justify-center gap-2 px-6 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/50">
+                  <Lock className="h-6 w-6 text-zinc-300" />
+                </span>
+                <p className="text-sm font-semibold text-zinc-200">
+                  Premium content — upgrade to unlock
+                </p>
+              </div>
+            ) : (
+              <div className="relative z-10 flex flex-col items-center justify-center gap-2 px-6 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/30 bg-amber-400/10">
+                  {videoError ? (
+                    <AlertCircle className="h-6 w-6 text-amber-300" />
+                  ) : (
+                    <VideoOff className="h-6 w-6 text-amber-300" />
+                  )}
+                </span>
+                <p className="text-sm font-semibold text-zinc-200">
+                  {videoError
+                    ? "Video couldn’t be loaded"
+                    : "No demo video available yet"}
+                </p>
+                <p className="max-w-sm text-xs text-zinc-400">
+                  {videoError
+                    ? "The video source may be invalid or still processing. Please check back later."
+                    : "Follow the instructions below or check back soon for the video demo."}
+                </p>
+              </div>
+            )}
+            <div className="absolute top-4 left-4 z-10">
+              <AccessBadge accessType={exercise.access_type ?? "free"} />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Title + meta */}
@@ -100,11 +185,20 @@ export default function ExerciseDetailPage() {
           <h1 className="text-3xl font-extrabold text-white">
             {exercise.name}
           </h1>
-          {exercise.difficulty && (
-            <span className="mt-2 inline-block rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-zinc-300">
-              {exercise.difficulty.name}
-            </span>
-          )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <AccessBadge accessType={exercise.access_type ?? "free"} />
+            {exercise.difficulty && (
+              <span className="inline-block rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-zinc-300">
+                {exercise.difficulty.name}
+              </span>
+            )}
+            {!!exercise.video_duration_seconds && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-zinc-300">
+                <Clock className="h-3.5 w-3.5 text-zinc-400" />
+                {formatDuration(exercise.video_duration_seconds)}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
