@@ -176,6 +176,8 @@ export function TrainerCard({
   image?: string;
   tags?: string;
 }) {
+  const [failed, setFailed] = useState(false);
+
   return (
     <CardShell href={href}>
       <div className="flex items-center gap-4 p-4">
@@ -186,11 +188,12 @@ export function TrainerCard({
               background: `radial-gradient(120% 120% at 70% 20%, ${glowFor(id + 7)}, transparent 65%), linear-gradient(135deg, #1c2942 0%, #0a0f1e 75%)`,
             }}
           />
-          {image ? (
+          {image && !failed ? (
             <img
               src={image}
               alt={name}
               loading="lazy"
+              onError={() => setFailed(true)}
               className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (

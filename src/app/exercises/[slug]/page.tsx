@@ -17,7 +17,7 @@ import { Card, LoadingState } from "@/components/ui";
 import { AccessBadge } from "@/components/AccessBadge";
 import { useExercise, useVideoPlayback } from "@/hooks/use-api";
 import { api } from "@/lib/api";
-import { formatDuration, resolvePlaybackUrl } from "@/lib/utils";
+import { formatDuration, resolvePlaybackUrl, thumbOf } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 
 export default function ExerciseDetailPage() {
@@ -27,6 +27,7 @@ export default function ExerciseDetailPage() {
   const { data: exercise, isLoading, isError } = useExercise(slug);
   const playback = useVideoPlayback(exercise?.id ?? null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [heroThumbFailed, setHeroThumbFailed] = useState(false);
 
   if (isLoading) {
     return <LoadingState label="Loading exercise…" className="py-32" />;
@@ -55,6 +56,8 @@ export default function ExerciseDetailPage() {
   const muscleGroups = exercise.muscle_groups ?? (
     exercise.primary_muscle_group ? [exercise.primary_muscle_group] : []
   );
+
+  const heroThumb = thumbOf(exercise);
 
   // Prefer signed/authorized playback_url when logged in; fall back to public
   // video_url on free exercises (e.g. YouTube URLs or direct Bunny/Vimeo URLs).
@@ -130,13 +133,19 @@ export default function ExerciseDetailPage() {
                 "radial-gradient(120% 120% at 80% 10%, rgba(110,178,204,0.22), transparent 60%), linear-gradient(135deg, #16213a 0%, #0a0f1e 70%)",
             }}
           >
-            {exercise.thumbnail_url || exercise.thumbnail ? (
+            {heroThumb && !heroThumbFailed ? (
               <img
-                src={exercise.thumbnail_url ?? exercise.thumbnail}
+                src={heroThumb}
                 alt={exercise.name}
+                onError={() => setHeroThumbFailed(true)}
                 className="absolute inset-0 h-full w-full object-cover opacity-40"
               />
-            ) : null}
+            ) : (
+              <Dumbbell
+                className="pointer-events-none absolute -right-6 -bottom-8 h-48 w-48 text-white/[0.05]"
+                strokeWidth={1.2}
+              />
+            )}
             {isLocked ? (
               <div className="relative z-10 flex flex-col items-center justify-center gap-2 px-6 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/50">
@@ -289,14 +298,17 @@ export default function ExerciseDetailPage() {
                 href={`/watch/${v.id}`}
                 className="group flex items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-zinc-900 p-3 transition-all hover:border-brand-400/40"
               >
-                {v.thumbnail_url ? (
+                {thumbOf(v) ? (
                   <img
-                    src={v.thumbnail_url}
+                    src={thumbOf(v)}
                     alt={v.title}
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
                     className="h-14 w-24 rounded-lg object-cover"
                   />
                 ) : (
-                  <span className="flex h-14 w-24 items-center justify-center rounded-lg bg-black/40">
+                  <span className="flex h-14 w-24 items-center justify-center rounded-lg bg-gradient-to-br from-[#16213a] to-[#0a0f1e]">
                     <Play className="h-6 w-6 text-zinc-500" />
                   </span>
                 )}

@@ -21,10 +21,12 @@ export function formatPrice(
 
 /** Backend exposes `thumbnail`; mocks use `thumbnail_url`. */
 export function thumbOf(item: {
-  thumbnail?: string;
-  thumbnail_url?: string;
+  thumbnail?: string | null;
+  thumbnail_url?: string | null;
 }): string | undefined {
-  return item.thumbnail ?? item.thumbnail_url;
+  const raw = (item.thumbnail ?? item.thumbnail_url)?.trim();
+  if (!raw || /\/storage\/?$/.test(raw)) return undefined;
+  return raw;
 }
 
 /** Backend Program model column is `name`; API exposes `title`. */

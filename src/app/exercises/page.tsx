@@ -5,8 +5,9 @@ import Link from "next/link";
 import { Dumbbell, Lock, Search } from "lucide-react";
 import { Input, LoadingState, SectionTitle } from "@/components/ui";
 import { AccessBadge } from "@/components/AccessBadge";
+import { Cover } from "@/components/cards";
 import { useExercises } from "@/hooks/use-api";
-import { cn } from "@/lib/utils";
+import { cn, thumbOf } from "@/lib/utils";
 import type { Exercise } from "@/lib/types";
 
 const MUSCLE_FILTERS = [
@@ -22,6 +23,7 @@ const MUSCLE_FILTERS = [
 
 function ExerciseCard({ exercise }: { exercise: Exercise }) {
   const isLocked = exercise.access_type === "premium";
+  const image = thumbOf(exercise);
 
   return (
     <Link
@@ -29,30 +31,13 @@ function ExerciseCard({ exercise }: { exercise: Exercise }) {
       className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 transition-all hover:-translate-y-0.5 hover:border-brand-400/40 hover:shadow-[0_12px_40px_-12px_rgba(47,106,135,0.25)]"
     >
       {/* Cover / thumbnail */}
-      <div
-        className="relative flex aspect-video items-center justify-center overflow-hidden"
-        style={{
-          background:
-            "radial-gradient(120% 120% at 80% 10%, rgba(110,178,204,0.22), transparent 60%), linear-gradient(135deg, #16213a 0%, #0a0f1e 70%)",
-        }}
-      >
-        {exercise.thumbnail_url || exercise.thumbnail ? (
-          <img
-            src={exercise.thumbnail_url ?? exercise.thumbnail}
-            alt={exercise.name}
-            loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <Dumbbell
-            className="h-14 w-14 text-white/10"
-            strokeWidth={1.2}
-          />
-        )}
-        {/* access badge */}
-        <div className="absolute top-3 left-3">
-          <AccessBadge accessType={exercise.access_type ?? "free"} />
-        </div>
+      <div className="relative">
+        <Cover
+          id={exercise.id}
+          image={image}
+          title={exercise.name}
+          badge={<AccessBadge accessType={exercise.access_type ?? "free"} />}
+        />
         {isLocked && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/40">
             <Lock className="h-8 w-8 text-zinc-300" />
