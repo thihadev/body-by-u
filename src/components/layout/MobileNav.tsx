@@ -22,6 +22,7 @@ import { MEMBERSHIP_ENABLED } from "@/lib/config";
 const links = [
   { href: "/", label: "Home" },
   { href: "/programs", label: "Programs" },
+  { href: "/exercises", label: "Exercises" },
   ...(MEMBERSHIP_ENABLED
     ? [{ href: "/membership", label: "Membership" }]
     : []),

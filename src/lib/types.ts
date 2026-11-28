@@ -62,6 +62,9 @@ export interface Exercise {
   thumbnail?: string;
   access_type?: AccessType;
   status: ContentStatus;
+  video_provider?: string | null;
+  video_url?: string | null;
+  video_duration_seconds?: number;
   primary_muscle_group?: MuscleGroup;
   muscle_groups?: MuscleGroup[];
   category?: Category;
@@ -168,6 +171,14 @@ export interface UserProgram {
   started_at?: string | null;
   completed_at?: string | null;
   program: Program;
+}
+
+export interface BmiRecord {
+  id: number;
+  height_cm: number | string;
+  weight_kg: number | string;
+  bmi: number | string;
+  created_at: string;
 }
 
 export interface SubscriptionPlan {

@@ -69,6 +69,9 @@ export function resolvePlaybackUrl(item?: {
     const yt = youTubeId(raw);
     if (yt) return `https://www.youtube.com/watch?v=${yt}`;
   }
+  if (item?.provider === "vimeo" && /^\d+$/.test(raw)) {
+    return `https://vimeo.com/${raw}`;
+  }
   return null;
 }
 

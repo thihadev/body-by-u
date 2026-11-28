@@ -2,8 +2,9 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, toList, unwrap } from "@/lib/api";
-import { mockPrograms, mockTrainers } from "@/lib/mock-data";
+import { mockPrograms, mockTrainers, mockExercises } from "@/lib/mock-data";
 import type {
+  BmiRecord,
   PaymentMethod,
   Program,
   ProgramDayDetail,
@@ -132,6 +133,32 @@ export function useUpdateProfile() {
 }
 
 // ---------- My programs / transactions ----------
+export function useMyBmiRecords() {
+  const token = useAuthStore((s) => s.token);
+  return useQuery({
+    queryKey: ["my-bmi-records"],
+    queryFn: async () => {
+      const { data } = await api.get("/my/bmi-records");
+      return toList<BmiRecord>(data);
+    },
+    enabled: !!token,
+    retry: 1,
+  });
+}
+
+export function useCreateBmiRecord() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { height_cm: number; weight_kg: number }) => {
+      const { data } = await api.post("/my/bmi-records", payload);
+      return unwrap<BmiRecord>(data);
+    },
+    meta: { successMessage: "BMI record saved." },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["my-bmi-records"] }),
+  });
+}
+
 export function useMyPrograms() {
   const token = useAuthStore((s) => s.token);
   return useQuery({
@@ -201,6 +228,30 @@ export function useUploadTransactionScreenshot() {
       successMessage: "Payment submitted successfully. We'll review it soon.",
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["my-transactions"] }),
+  });
+}
+
+// ---------- Exercises ----------
+export function useExercises(params?: Record<string, string>) {
+  return useQuery({
+    queryKey: ["exercises", params],
+    queryFn: async () => {
+      const { data } = await api.get("/exercises", { params });
+      return toList<import("@/lib/types").Exercise>(data);
+    },
+    retry: 1,
+  });
+}
+
+export function useExercise(slug: string) {
+  return useQuery({
+    queryKey: ["exercise", slug],
+    queryFn: async () => {
+      const { data } = await api.get(`/exercises/${slug}`);
+      return unwrap<import("@/lib/types").Exercise>(data);
+    },
+    enabled: !!slug,
+    retry: 1,
   });
 }
 

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { CalendarClock, Crown, Package, Play, Settings } from "lucide-react";
 import { AccessBadge } from "@/components/AccessBadge";
+import { BmiCalculator } from "@/components/BmiCalculator";
 import { Button, Card, Input, Label, LoadingState } from "@/components/ui";
 import {
   useActiveSubscription,
@@ -99,62 +100,65 @@ function DashboardContent() {
       </div>
 
       {tab === "overview" && (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-          <Card className="border-brand-400/20 bg-brand-400/[0.04]">
-            <p className="text-xs tracking-widest text-zinc-500 uppercase">
-              Active programs
-            </p>
-            <p className="mt-1 text-3xl font-extrabold text-white">
-              {myPrograms.data?.length ?? 0}
-            </p>
-          </Card>
-          <Card className="border-amber-400/30 sm:col-span-2 md:col-span-1">
-            <p className="flex items-center gap-1.5 text-xs tracking-widest text-amber-300 uppercase">
-              <Crown className="h-3.5 w-3.5" /> Membership
-            </p>
-            {activeSubscription ? (
-              <>
-                <p className="mt-1 text-lg font-bold text-white">
-                  {activeSubscription.plan?.name ?? "Premium plan"}
-                </p>
-                <p className="mt-1 text-sm text-zinc-400">
-                  {activeSubscription.plan
-                    ? `${formatPrice(
-                        activeSubscription.plan.amount,
-                        activeSubscription.plan.currency,
-                      )} / ${activeSubscription.plan.interval}`
-                    : ""}
-                </p>
-                {activeSubscription.ends_at && (
-                  <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-400">
-                    <CalendarClock className="h-3.5 w-3.5 text-amber-300" />
-                    Expires{" "}
-                    {new Date(activeSubscription.ends_at).toLocaleDateString()}
+        <>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+            <Card className="border-brand-400/20 bg-brand-400/[0.04]">
+              <p className="text-xs tracking-widest text-zinc-500 uppercase">
+                Active programs
+              </p>
+              <p className="mt-1 text-3xl font-extrabold text-white">
+                {myPrograms.data?.length ?? 0}
+              </p>
+            </Card>
+            <Card className="border-amber-400/30 sm:col-span-2 md:col-span-1">
+              <p className="flex items-center gap-1.5 text-xs tracking-widest text-amber-300 uppercase">
+                <Crown className="h-3.5 w-3.5" /> Membership
+              </p>
+              {activeSubscription ? (
+                <>
+                  <p className="mt-1 text-lg font-bold text-white">
+                    {activeSubscription.plan?.name ?? "Premium plan"}
                   </p>
-                )}
-                <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-400/15 px-3 py-1 text-xs font-bold text-brand-300">
-                  Active — renews after expiry
-                </p>
-              </>
-            ) : MEMBERSHIP_ENABLED ? (
-              <>
-                <p className="mt-1 text-lg font-bold text-white">Free plan</p>
-                <Link href="/membership">
-                  <Button size="sm" className="mt-3">
-                    Upgrade
-                  </Button>
-                </Link>
-              </>
-            ) : (
-              <>
-                <p className="mt-1 text-lg font-bold text-white">Free plan</p>
-                <p className="mt-2 text-xs text-zinc-500">
-                  Premium is coming soon.
-                </p>
-              </>
-            )}
-          </Card>
-        </div>
+                  <p className="mt-1 text-sm text-zinc-400">
+                    {activeSubscription.plan
+                      ? `${formatPrice(
+                          activeSubscription.plan.amount,
+                          activeSubscription.plan.currency,
+                        )} / ${activeSubscription.plan.interval}`
+                      : ""}
+                  </p>
+                  {activeSubscription.ends_at && (
+                    <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-400">
+                      <CalendarClock className="h-3.5 w-3.5 text-amber-300" />
+                      Expires{" "}
+                      {new Date(activeSubscription.ends_at).toLocaleDateString()}
+                    </p>
+                  )}
+                  <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-400/15 px-3 py-1 text-xs font-bold text-brand-300">
+                    Active — renews after expiry
+                  </p>
+                </>
+              ) : MEMBERSHIP_ENABLED ? (
+                <>
+                  <p className="mt-1 text-lg font-bold text-white">Free plan</p>
+                  <Link href="/membership">
+                    <Button size="sm" className="mt-3">
+                      Upgrade
+                    </Button>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1 text-lg font-bold text-white">Free plan</p>
+                  <p className="mt-2 text-xs text-zinc-500">
+                    Premium is coming soon.
+                  </p>
+                </>
+              )}
+            </Card>
+          </div>
+          <BmiCalculator />
+        </>
       )}
 
       {tab === "programs" && (
