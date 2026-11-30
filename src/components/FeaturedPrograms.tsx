@@ -23,12 +23,9 @@ export function FeaturedPrograms() {
   const featured = (data ?? []).slice(0, 3);
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-      <div className="mb-6 flex items-end justify-between">
+    <section className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+      <div className="mb-2 flex items-end justify-between">
         <SectionTitle eyebrow="Programs" title="Start with a proven plan" />
-        <span className="hidden shrink-0 pb-1 sm:block">
-          <MoreLink href="/programs">View all programs</MoreLink>
-        </span>
       </div>
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

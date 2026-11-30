@@ -110,15 +110,15 @@ export function SectionTitle({
   sub?: string;
 }) {
   return (
-    <div className="mb-8">
-      {eyebrow && (
+    <div className="mb-8 text-center">
+      {/* {eyebrow && (
         <p className="mb-2 text-xs font-bold tracking-[0.2em] text-brand-400 uppercase">
           {eyebrow}
         </p>
-      )}
-      <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+      )} */}
+      <h4 className="text-xl text-center font-extrabold tracking-tight text-white sm:text-2xl">
         {title}
-      </h2>
+      </h4>
       {sub && <p className="mt-2 max-w-2xl text-sm text-zinc-400">{sub}</p>}
     </div>
   );

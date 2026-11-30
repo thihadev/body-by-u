@@ -5,9 +5,14 @@ import { api, toList, unwrap } from "@/lib/api";
 import { mockPrograms, mockTrainers, mockExercises } from "@/lib/mock-data";
 import type {
   BmiRecord,
+  CreateShopOrderPayload,
   PaymentMethod,
+  Product,
+  ProductCategory,
   Program,
   ProgramDayDetail,
+  ShopOrder,
+  ShopSettings,
   Subscription,
   SubscriptionPlan,
   Trainer,
@@ -390,5 +395,117 @@ export function useVideoPlayback(videoId: number | null) {
     },
     enabled: !!token && !!videoId,
     retry: false,
+  });
+}
+
+// ---------- Shop (physical goods) ----------
+export interface ShopProductsResult {
+  data: Product[];
+  meta?: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+}
+
+export function useShopProducts(params?: Record<string, string>) {
+  return useQuery({
+    queryKey: ["shop-products", params],
+    queryFn: async () => {
+      const { data } = await api.get("/shop/products", { params });
+      const payload = data as { data?: Product[]; meta?: ShopProductsResult["meta"] };
+      return {
+        data: toList<Product>(payload),
+        meta: payload?.meta,
+      } satisfies ShopProductsResult;
+    },
+    retry: 1,
+  });
+}
+
+export function useShopProduct(slug: string) {
+  return useQuery({
+    queryKey: ["shop-product", slug],
+    queryFn: async () => {
+      const { data } = await api.get(`/shop/products/${slug}`);
+      return unwrap<Product>(data);
+    },
+    enabled: !!slug,
+    retry: 1,
+  });
+}
+
+export function useShopCategories() {
+  return useQuery({
+    queryKey: ["shop-categories"],
+    queryFn: async () => {
+      const { data } = await api.get("/shop/categories");
+      return toList<ProductCategory>(data);
+    },
+    retry: 1,
+  });
+}
+
+export function useShopSettings() {
+  return useQuery({
+    queryKey: ["shop-settings"],
+    queryFn: async () => {
+      const { data } = await api.get("/shop/settings");
+      return unwrap<ShopSettings>(data);
+    },
+    retry: 1,
+  });
+}
+
+export function useMyShopOrders() {
+  const token = useAuthStore((s) => s.token);
+  return useQuery({
+    queryKey: ["my-shop-orders"],
+    queryFn: async () => {
+      const { data } = await api.get("/shop/orders");
+      return toList<ShopOrder>(data);
+    },
+    enabled: !!token,
+    retry: 1,
+  });
+}
+
+export function useCreateShopOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: CreateShopOrderPayload) => {
+      const { data } = await api.post<ShopOrder>("/shop/orders", payload);
+      return unwrap<ShopOrder>(data);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-shop-orders"] }),
+  });
+}
+
+export function useUploadShopOrderScreenshot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { orderId: number; file: File }) => {
+      const fd = new FormData();
+      fd.append("screenshot", args.file);
+      const { data } = await api.post<ShopOrder>(
+        `/shop/orders/${args.orderId}/screenshot`,
+        fd,
+        { headers: { "Content-Type": "multipart/form-data" } },
+      );
+      return unwrap<ShopOrder>(data);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-shop-orders"] }),
+  });
+}
+
+export function useCancelShopOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderId: number) => {
+      const { data } = await api.post<ShopOrder>(`/shop/orders/${orderId}/cancel`);
+      return unwrap<ShopOrder>(data);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-shop-orders"] }),
   });
 }
