@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, ShoppingBag, SlidersHorizontal } from "lucide-react";
+import { Check, Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
 import { Input, LoadingState } from "@/components/ui";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { useShopProducts, useShopCategories } from "@/hooks/use-api";
@@ -50,7 +50,7 @@ export default function ShopPage() {
             "linear-gradient(135deg, #1e3a5f 0%, #2f6a87 50%, #5edce5 100%)",
         }}
       >
-        <div className="relative flex h-32 items-center justify-between px-6 sm:h-40 sm:px-10">
+        <div className="relative flex h-40 items-center justify-between px-6 sm:h-48 sm:px-10">
           <div>
             <p className="text-xs font-bold tracking-[0.2em] text-white/80 uppercase">
               New arrivals
@@ -66,28 +66,45 @@ export default function ShopPage() {
         </div>
       </div>
 
-      {/* Search bar + filter icon (mobile) */}
-      <div className="relative flex gap-2">
-        <div className="relative flex-1">
+      {/* Search bar + category filter */}
+      <div className="relative flex items-strat gap-4">
+        <div className="relative order-2 min-w-0 flex-1 sm:flex-[0.85]">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <Input
-            placeholder="Search equipment…"
-            className="w-full pl-9"
+            placeholder="Search"
+            aria-label="Search products"
+            className="h-12 w-full rounded-2xl border-white/10 bg-zinc-900/70 pl-10 pr-11 transition-colors focus:border-brand-400/70 focus:ring-2 focus:ring-brand-400/15"
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => handleSearch("")}
+              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
         {/* Mobile filter button */}
         <button
           type="button"
           onClick={() => setFilterOpen((v) => !v)}
-          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 transition-colors hover:bg-white/5 hover:text-white sm:hidden"
+          className={cn(
+            "relative order-1 flex h-12 shrink-0 items-start gap-2 rounded-2xl border px-3 text-sm font-medium transition-colors sm:hidden",
+            category
+              ? "border-brand-400/40 bg-brand-400/10 text-brand-300"
+              : "border-white/10 bg-zinc-900/70 text-zinc-300 hover:text-white hover:underline hover:decoration-brand-300 hover:underline-offset-4",
+          )}
           aria-label="Filter by category"
+          aria-expanded={filterOpen}
+          aria-controls="mobile-category-filter"
         >
           <SlidersHorizontal className="h-4 w-4" />
-          {category && (
-            <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-brand-400" />
-          )}
+          <span>Filter</span>
+          {category && <span className="h-1.5 w-1.5 rounded-full bg-brand-400" />}
         </button>
         {/* Mobile filter dropdown */}
         {filterOpen && (
@@ -98,8 +115,11 @@ export default function ShopPage() {
               onClick={() => setFilterOpen(false)}
               className="fixed inset-0 z-40 sm:hidden"
             />
-            <div className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl shadow-black/40 sm:hidden">
-              <div className="py-1">
+            <div
+              id="mobile-category-filter"
+              className="absolute right-0 top-14 z-50 w-60 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 p-2 shadow-2xl shadow-black/40 sm:hidden"
+            >
+              <div className="max-h-72 overflow-y-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -107,13 +127,14 @@ export default function ShopPage() {
                     setFilterOpen(false);
                   }}
                   className={cn(
-                    "block w-full px-4 py-2.5 text-left text-sm transition-colors hover:bg-white/5",
+                    "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition-colors hover:underline hover:decoration-brand-300 hover:underline-offset-4",
                     category === ""
-                      ? "font-bold text-brand-300"
+                      ? "font-semibold text-brand-300"
                       : "text-zinc-300",
                   )}
                 >
-                  All Product
+                  All products
+                  {category === "" && <Check className="h-4 w-4" />}
                 </button>
                 {(categories ?? []).map((c) => (
                   <button
@@ -124,48 +145,52 @@ export default function ShopPage() {
                       setFilterOpen(false);
                     }}
                     className={cn(
-                      "block w-full px-4 py-2.5 text-left text-sm transition-colors hover:bg-white/5",
+                      "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition-colors hover:underline hover:decoration-brand-300 hover:underline-offset-4",
                       category === c.slug
-                        ? "font-bold text-brand-300"
+                        ? "font-semibold text-brand-300"
                         : "text-zinc-300",
                     )}
                   >
                     {c.name}
+                    {category === c.slug && <Check className="h-4 w-4" />}
                   </button>
                 ))}
               </div>
             </div>
           </>
         )}
-      </div>
-
-      {/* Category filter tabs — underline style on desktop */}
-      <div className="mt-5 hidden justify-center gap-6 border-b border-white/10 sm:flex">
-        <button
-          onClick={() => handleCategory("")}
-          className={cn(
-            "border-b-2 pb-2 text-sm font-medium transition-colors",
-            category === ""
-              ? "border-brand-400 text-white"
-              : "border-transparent text-zinc-400 hover:text-white",
-          )}
-        >
-          All Product
-        </button>
-        {(categories ?? []).map((c) => (
+        {/* Category filter tabs — desktop */}
+        <div className="order-1 hidden h-12 min-w-0 max-w-[62%] flex-[1.15] items-stretch justify-start gap-5 overflow-x-auto sm:flex">
           <button
-            key={c.id}
-            onClick={() => handleCategory(c.slug)}
+            type="button"
+            aria-pressed={category === ""}
+            onClick={() => handleCategory("")}
             className={cn(
-              "border-b-2 pb-2 text-sm font-medium transition-colors",
-              category === c.slug
+              "flex shrink-0 items-center border-b-2 px-1 text-sm font-medium transition-colors hover:border-zinc-500 hover:text-white",
+              category === ""
                 ? "border-brand-400 text-white"
-                : "border-transparent text-zinc-400 hover:text-white",
+                : "border-transparent text-zinc-400",
             )}
           >
-            {c.name}
+            All products
           </button>
-        ))}
+          {(categories ?? []).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={category === c.slug}
+              onClick={() => handleCategory(c.slug)}
+              className={cn(
+                "flex shrink-0 items-center border-b-2 px-1 text-sm font-medium transition-colors hover:border-zinc-500 hover:text-white",
+                category === c.slug
+                  ? "border-brand-400 text-white"
+                  : "border-transparent text-zinc-400",
+              )}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Product grid */}
