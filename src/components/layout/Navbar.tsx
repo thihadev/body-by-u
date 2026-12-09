@@ -18,11 +18,13 @@ import { useAuthStore, useHasHydrated } from "@/stores/auth-store";
 import { MEMBERSHIP_ENABLED } from "@/lib/config";
 import { MobileNav } from "./MobileNav";
 import { NotificationsBell } from "@/components/NotificationsBell";
+import { CartButton } from "@/components/shop/CartButton";
 
 const links = [
   { href: "/", label: "Home" },
   { href: "/programs", label: "Programs" },
   { href: "/exercises", label: "Exercises" },
+  { href: "/shop", label: "Shop" },
   ...(MEMBERSHIP_ENABLED
     ? [{ href: "/membership", label: "Membership" }]
     : []),
@@ -82,6 +84,7 @@ export function Navbar() {
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
+          <CartButton />
           {!hydrated ? (
             <div className="h-9 w-32 animate-pulse rounded-full bg-white/10" />
           ) : user ? (
@@ -163,20 +166,40 @@ export function Navbar() {
               </div>
             </>
           ) : (
-            <>
-              <Link
-                href="/login"
-                className="rounded-full px-4 py-2 text-sm font-medium text-zinc-300 hover:text-white"
+            <div ref={menuRef} className="relative">
+              <button
+                onClick={() => {
+                  setMenuOpen(!menuOpen);
+                  setNotifOpen(false);
+                }}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-zinc-900/60 text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
+                aria-label="Account"
               >
-                Log in
-              </Link>
-              <Link
-                href="/register"
-                className="rounded-full bg-brand-400 px-5 py-2 text-sm font-bold text-zinc-950 transition-colors hover:brightness-110"
-              >
-                Join now
-              </Link>
-            </>
+                <User className="h-4 w-4" />
+              </button>
+              {menuOpen && (
+                <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl shadow-black/40">
+                  <div className="py-1">
+                    <Link
+                      href="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
+                    >
+                      <User className="h-4 w-4 text-zinc-500" />
+                      Sign in
+                    </Link>
+                    <Link
+                      href="/register"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:bg-white/5 hover:text-white"
+                    >
+                      <User className="h-4 w-4 text-zinc-500" />
+                      Create account
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
 

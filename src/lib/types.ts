@@ -270,3 +270,99 @@ export interface Paginated<T> {
     total: number;
   };
 }
+
+// ---------- Shop (physical goods) ----------
+export interface ProductCategory {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  products_count?: number;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  image_url?: string | null;
+  images?: string[];
+  price: number;
+  compare_at_price?: number | null;
+  stock_quantity: number;
+  in_stock: boolean;
+  is_featured?: boolean;
+  category?: { id: number; name: string; slug: string } | null;
+}
+
+export interface ShopSettings {
+  currency: string;
+  delivery_fee: number;
+  free_delivery_threshold: number;
+}
+
+export type ShopOrderStatus =
+  | "pending"
+  | "confirmed"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
+
+export type ShopPaymentStatus =
+  | "unpaid"
+  | "submitted"
+  | "paid"
+  | "refunded";
+
+export interface OrderItem {
+  id: number;
+  product_id: number | null;
+  product_name: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+  product?: {
+    id: number;
+    name: string;
+    slug: string;
+    image_url?: string | null;
+  } | null;
+}
+
+export interface ShopOrder {
+  id: number;
+  order_number: string;
+  status: ShopOrderStatus;
+  status_label?: string;
+  payment_method: string;
+  payment_status: ShopPaymentStatus;
+  payment_status_label?: string;
+  subtotal: number;
+  delivery_fee: number;
+  total: number;
+  currency: string;
+  recipient_name: string;
+  recipient_phone: string;
+  delivery_address: string;
+  city?: string | null;
+  notes?: string | null;
+  screenshot_url?: string | null;
+  admin_notes?: string | null;
+  can_cancel: boolean;
+  items: OrderItem[];
+  created_at: string;
+  confirmed_at?: string | null;
+  shipped_at?: string | null;
+  delivered_at?: string | null;
+  cancelled_at?: string | null;
+}
+
+export interface CreateShopOrderPayload {
+  items: { product_id: number; quantity: number }[];
+  payment_method: string;
+  recipient_name: string;
+  recipient_phone: string;
+  delivery_address: string;
+  city?: string;
+  notes?: string;
+}
